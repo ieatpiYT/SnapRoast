@@ -25,9 +25,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { auth, db } from '../../firebaseConfig';
 
-const ROAST_MODES = ['Desk Setup', 'Outfit Check', 'Study Notes'] as const;
-type RoastMode = (typeof ROAST_MODES)[number];
-
 type Roast = {
   score: number;
   headline: string;
@@ -65,10 +62,8 @@ function errorMessage(error: unknown) {
 }
 
 export default function HomeScreen() {
-  const [selectedMode, setSelectedMode] = useState<RoastMode>(ROAST_MODES[0]);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [result, setResult] = useState<Roast | null>(null);
-  const [resultMode, setResultMode] = useState<RoastMode>(ROAST_MODES[0]);
   const [loading, setLoading] = useState(false);
   const [feed, setFeed] = useState<FeedRoast[]>([]);
 
@@ -90,10 +85,10 @@ export default function HomeScreen() {
               userEmail:
                 typeof data.userEmail === 'string' ? data.userEmail : 'Unknown',
               category:
-                typeof data.category === 'string' ? data.category : 'Roast',
+                typeof data.category === 'string' ? data.category : 'Photo Roast',
               score: typeof data.score === 'number' ? data.score : 0,
               headline:
-                typeof data.headline === 'string' ? data.headline : 'Fresh roast',
+                typeof data.headline === 'string' ? data.headline : 'Fresh verdict',
               roasts: Array.isArray(data.roasts) ? data.roasts : [],
               createdAt:
                 data.createdAt instanceof Timestamp ? data.createdAt : null,
@@ -136,7 +131,7 @@ export default function HomeScreen() {
               {
                 parts: [
                   {
-                    text: `Roast this image in the "${selectedMode}" category. Keep it playful, concise, and good-natured. Return exactly three short, punchy roast bullets. Respond only with JSON matching this shape: {"score": number from 0 to 100, "headline": string, "roasts": [string, string, string]}.`,
+                    text: 'Give this image a fun, friendly roast. Keep it playful, concise, and good-natured. Return exactly three short, punchy roast bullets. Respond only with JSON matching this shape: {"score": number from 0 to 100, "headline": string, "roasts": [string, string, string]}.',
                   },
                   {
                     inline_data: {
@@ -173,7 +168,9 @@ export default function HomeScreen() {
         }[];
       };
       if (!response.ok) {
-        throw new Error(payload.error?.message ?? 'Gemini could not analyze this image.');
+        throw new Error(
+          payload.error?.message ?? 'Gemini could not analyze this image.',
+        );
       }
 
       const generatedText = payload.candidates?.[0]?.content?.parts
@@ -181,7 +178,9 @@ export default function HomeScreen() {
         .join('')
         .trim();
       if (!generatedText) {
-        throw new Error('Gemini returned an empty response. Please try another image.');
+        throw new Error(
+          'Gemini returned an empty response. Please try another image.',
+        );
       }
 
       const jsonText = generatedText
@@ -200,7 +199,7 @@ export default function HomeScreen() {
       };
       await addDoc(collection(db, 'roasts'), {
         userEmail: auth.currentUser?.email ?? 'Unknown',
-        category: selectedMode,
+        category: 'Photo Roast',
         score: roast.score,
         headline: roast.headline,
         roasts: roast.roasts,
@@ -208,7 +207,6 @@ export default function HomeScreen() {
       });
 
       setResult(roast);
-      setResultMode(selectedMode);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -250,7 +248,10 @@ export default function HomeScreen() {
 
       const asset = pickerResult.assets[0];
       if (!asset.base64) {
-        Alert.alert('Image unavailable', 'Could not read the selected image. Please try again.');
+        Alert.alert(
+          'Image unavailable',
+          'Could not read the selected image. Please try again.',
+        );
         return;
       }
 
@@ -277,138 +278,149 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <View style={styles.brand}>
-            <Text style={styles.eyebrow}>AI CAMERA CRITIC</Text>
+          <View>
+            <Text style={styles.eyebrow}>COASTAL FIELD NOTES</Text>
             <Text style={styles.logo}>SnapRoast</Text>
           </View>
           <TouchableOpacity
+            activeOpacity={0.65}
             accessibilityRole="button"
             onPress={handleSignOut}
             style={styles.signOutButton}
           >
-            <Text style={styles.signOutText}>Sign Out</Text>
+            <Text style={styles.signOutText}>Sign out</Text>
           </TouchableOpacity>
         </View>
+
         <Text style={styles.email}>{auth.currentUser?.email ?? 'Signed in'}</Text>
 
-        <View style={styles.intro}>
-          <Text style={styles.heading}>Ready for the truth?</Text>
-          <Text style={styles.subtitle}>
-            Pick a photo. We&apos;ll keep the roast spicy, not mean.
-          </Text>
+        <View style={styles.hero}>
+          <View style={styles.heroCopy}>
+            <Text style={styles.kicker}>A POSTCARD FROM THE HONEST ZONE</Text>
+            <Text style={styles.heading}>Show us{"\n"}what you&apos;ve got.</Text>
+            <Text style={styles.subtitle}>
+              One photo, one candid verdict. All in good fun.
+            </Text>
+          </View>
+          <View style={styles.sunIllustration}>
+            <Text style={styles.sunIllustrationText}>☼</Text>
+            <View style={styles.waveLine} />
+            <View style={styles.waveLineShort} />
+          </View>
         </View>
 
-        <Text style={styles.sectionLabel}>CHOOSE YOUR ROAST</Text>
-        <View style={styles.modeRow}>
-          {ROAST_MODES.map((mode) => (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityState={{
-                selected: selectedMode === mode,
-                disabled: loading,
-              }}
-              disabled={loading}
-              key={mode}
-              onPress={() => setSelectedMode(mode)}
-              style={[
-                styles.modePill,
-                selectedMode === mode && styles.modePillSelected,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modeText,
-                  selectedMode === mode && styles.modeTextSelected,
-                ]}
-              >
-                {mode}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          disabled={loading}
+          activeOpacity={0.78}
+          onPress={() => pickImage('camera')}
+          style={[styles.primaryAction, loading && styles.disabled]}
+        >
+          <View style={styles.actionIconPrimary}>
+            <Text style={styles.actionIconPrimaryText}>◎</Text>
+          </View>
+          <View style={styles.actionCopy}>
+            <Text style={styles.primaryActionTitle}>Snap Photo</Text>
+            <Text style={styles.primaryActionSubtitle}>Open your camera</Text>
+          </View>
+          <Text style={styles.actionArrow}>→</Text>
+        </TouchableOpacity>
 
-        <View style={styles.captureRow}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={loading}
-            onPress={() => pickImage('camera')}
-            style={[styles.captureButton, loading && styles.disabled]}
-          >
-            <Text style={styles.captureIcon}>◎</Text>
-            <Text style={styles.captureTitle}>Take a photo</Text>
-            <Text style={styles.captureHint}>Open camera</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={loading}
-            onPress={() => pickImage('gallery')}
-            style={[styles.captureButton, loading && styles.disabled]}
-          >
-            <Text style={styles.captureIcon}>▧</Text>
-            <Text style={styles.captureTitle}>Choose photo</Text>
-            <Text style={styles.captureHint}>From your gallery</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          disabled={loading}
+          activeOpacity={0.72}
+          onPress={() => pickImage('gallery')}
+          style={[styles.secondaryAction, loading && styles.disabled]}
+        >
+          <View style={styles.actionIconSecondary}>
+            <Text style={styles.actionIconSecondaryText}>▧</Text>
+          </View>
+          <View style={styles.actionCopy}>
+            <Text style={styles.secondaryActionTitle}>Upload from Gallery</Text>
+            <Text style={styles.secondaryActionSubtitle}>Pick a photo you already love</Text>
+          </View>
+          <Text style={styles.secondaryActionArrow}>→</Text>
+        </TouchableOpacity>
 
         {imageUri && (
-          <View style={styles.previewCard}>
+          <View style={styles.photoCard}>
             <Image source={{ uri: imageUri }} style={styles.previewImage} />
             {loading && (
               <View style={styles.loadingOverlay}>
-                <ActivityIndicator size="large" color="#FF5E3A" />
-                <Text style={styles.loadingText}>Analyzing your {selectedMode.toLowerCase()}...</Text>
+                <View style={styles.loadingPaper}>
+                  <ActivityIndicator size="large" color="#1B6CA8" />
+                  <Text style={styles.loadingText}>Analyzing the damage...</Text>
+                  <Text style={styles.loadingSubtext}>The jury is out at sea.</Text>
+                </View>
               </View>
             )}
           </View>
         )}
 
         {result && (
-          <View style={styles.resultCard}>
-            <View style={styles.resultTop}>
-              <Text style={styles.sectionLabel}>{resultMode.toUpperCase()}</Text>
-              <Text style={styles.score}>{Math.round(result.score)}<Text style={styles.scoreSuffix}>/100</Text></Text>
+          <View style={styles.verdictCard}>
+            <View style={styles.verdictTop}>
+              <View>
+                <Text style={styles.cardEyebrow}>THE OFFICIAL VERDICT</Text>
+                <Text style={styles.verdictHeadline}>{result.headline}</Text>
+              </View>
+              <View style={styles.scoreSeal}>
+                <Text style={styles.score}>{Math.round(result.score)}</Text>
+                <Text style={styles.scoreSuffix}>OUT OF 100</Text>
+              </View>
             </View>
-            <Text style={styles.resultHeadline}>{result.headline}</Text>
+            <View style={styles.verdictRule} />
             {result.roasts.map((line, index) => (
               <View key={`${index}-${line}`} style={styles.roastLine}>
-                <Text style={styles.bullet}>•</Text>
+                <Text style={styles.bullet}>✳</Text>
                 <Text style={styles.roastText}>{line}</Text>
               </View>
             ))}
+            <Text style={styles.cardFootnote}>DELIVERED WITH SUNSHINE & SASS</Text>
           </View>
         )}
 
         <View style={styles.feedHeader}>
           <View>
-            <Text style={styles.sectionLabel}>THE ROAST BOARD</Text>
-            <Text style={styles.feedTitle}>Freshly roasted</Text>
+            <Text style={styles.kicker}>THE COMMUNITY LOG</Text>
+            <Text style={styles.feedTitle}>Recent Verdicts</Text>
           </View>
-          <Text style={styles.liveBadge}>LIVE</Text>
+          <View style={styles.liveBadge}>
+            <View style={styles.liveDot} />
+            <Text style={styles.liveText}>LIVE</Text>
+          </View>
         </View>
 
         {feed.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No roasts yet. Be the first to serve one.</Text>
+            <Text style={styles.emptyIcon}>〰</Text>
+            <Text style={styles.emptyText}>
+              The tide is quiet. Add the first verdict.
+            </Text>
           </View>
         ) : (
           feed.map((roast) => (
             <View key={roast.id} style={styles.feedCard}>
               <View style={styles.feedScore}>
                 <Text style={styles.feedScoreNumber}>{Math.round(roast.score)}</Text>
-                <Text style={styles.feedScoreLabel}>SCORE</Text>
+                <Text style={styles.feedScoreLabel}>/ 100</Text>
               </View>
               <View style={styles.feedDetails}>
-                <Text numberOfLines={1} style={styles.feedHeadline}>{roast.headline}</Text>
+                <Text numberOfLines={1} style={styles.feedHeadline}>
+                  {roast.headline}
+                </Text>
                 <Text numberOfLines={1} style={styles.feedMeta}>
-                  {roast.category} · {roast.userEmail}
+                  {roast.category}  ·  {roast.userEmail}
                 </Text>
               </View>
               <Text style={styles.feedDate}>
-                {roast.createdAt?.toDate().toLocaleDateString() ?? 'Now'}
+                {roast.createdAt?.toDate().toLocaleDateString() ?? 'Just now'}
               </Text>
             </View>
           ))
         )}
+        <Text style={styles.pageFootnote}>TAKE THE ROAST, KEEP THE PHOTO</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -417,187 +429,332 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0A0C',
+    backgroundColor: '#F6F1E7',
   },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
     paddingTop: 12,
-    paddingBottom: 36,
+    paddingBottom: 38,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  brand: {
-    gap: 3,
-  },
   eyebrow: {
-    color: '#FF5E3A',
-    fontSize: 10,
+    color: '#1B6CA8',
+    fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1.7,
   },
   logo: {
-    color: '#FFFFFF',
-    fontSize: 25,
-    fontWeight: '900',
+    color: '#13293D',
+    fontFamily: 'Georgia',
+    fontSize: 27,
+    fontWeight: '700',
+    letterSpacing: -0.8,
+    marginTop: 2,
   },
   signOutButton: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#303038',
     paddingHorizontal: 13,
     paddingVertical: 9,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: '#13293D',
+    backgroundColor: '#FFFDF9',
   },
   signOutText: {
-    color: '#D5D5DC',
-    fontSize: 12,
-    fontWeight: '700',
+    color: '#13293D',
+    fontSize: 11,
+    fontWeight: '800',
   },
   email: {
-    color: '#777782',
-    fontSize: 12,
-    marginTop: 5,
-  },
-  intro: {
-    marginTop: 28,
-    marginBottom: 22,
-  },
-  heading: {
-    color: '#FFFFFF',
-    fontSize: 26,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    color: '#9A9AA6',
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 6,
-  },
-  sectionLabel: {
-    color: '#888894',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
-    marginBottom: 16,
-  },
-  modePill: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 40,
-    paddingHorizontal: 5,
-    borderRadius: 12,
-    backgroundColor: '#141418',
-    borderWidth: 1,
-    borderColor: '#26262E',
-  },
-  modePillSelected: {
-    backgroundColor: '#321E1A',
-    borderColor: '#FF5E3A',
-  },
-  modeText: {
-    color: '#A6A6B0',
-    fontSize: 11,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  modeTextSelected: {
-    color: '#FF8064',
-  },
-  captureRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  captureButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 118,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#141418',
-    borderWidth: 1,
-    borderColor: '#292930',
-  },
-  disabled: {
-    opacity: 0.55,
-  },
-  captureIcon: {
-    color: '#FF5E3A',
-    fontSize: 25,
-    marginBottom: 6,
-  },
-  captureTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  captureHint: {
-    color: '#858590',
+    color: '#6E7C80',
     fontSize: 11,
     marginTop: 4,
   },
-  previewCard: {
+  hero: {
+    minHeight: 178,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 22,
+  },
+  heroCopy: {
+    flex: 1,
+    paddingRight: 7,
+  },
+  kicker: {
+    color: '#E05A47',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.35,
+  },
+  heading: {
+    color: '#13293D',
+    fontFamily: 'Georgia',
+    fontSize: 31,
+    lineHeight: 36,
+    fontWeight: '700',
+    letterSpacing: -0.8,
+    marginTop: 8,
+  },
+  subtitle: {
+    color: '#5D6A6F',
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 8,
+    maxWidth: 225,
+  },
+  sunIllustration: {
+    width: 96,
+    height: 96,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 2,
+    borderRadius: 48,
+    backgroundColor: '#F2D78C',
+    borderWidth: 2,
+    borderColor: '#13293D',
+    transform: [{ rotate: '4deg' }],
+  },
+  sunIllustrationText: {
+    color: '#E05A47',
+    fontSize: 47,
+    lineHeight: 54,
+    marginTop: -7,
+  },
+  waveLine: {
+    width: 44,
+    height: 5,
+    borderTopWidth: 2,
+    borderColor: '#1B6CA8',
+    borderRadius: 10,
+    marginTop: -1,
+  },
+  waveLineShort: {
+    width: 27,
+    height: 5,
+    borderTopWidth: 2,
+    borderColor: '#1B6CA8',
+    borderRadius: 10,
+    marginTop: 1,
+  },
+  primaryAction: {
+    minHeight: 78,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 6,
+    backgroundColor: '#1B6CA8',
+    borderWidth: 2,
+    borderColor: '#13293D',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 3,
+  },
+  actionIconPrimary: {
+    width: 43,
+    height: 43,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: '#FFFDF9',
+    borderWidth: 1.5,
+    borderColor: '#13293D',
+  },
+  actionIconPrimaryText: {
+    color: '#1B6CA8',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
+  },
+  actionCopy: {
+    flex: 1,
+    paddingHorizontal: 13,
+  },
+  primaryActionTitle: {
+    color: '#FFFDF9',
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  primaryActionSubtitle: {
+    color: '#E2EDF3',
+    fontSize: 11,
+    marginTop: 3,
+  },
+  actionArrow: {
+    color: '#FFFDF9',
+    fontSize: 24,
+    fontWeight: '600',
+  },
+  secondaryAction: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    borderRadius: 6,
+    backgroundColor: '#FFFDF9',
+    borderWidth: 2,
+    borderColor: '#13293D',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 3,
+  },
+  actionIconSecondary: {
+    width: 41,
+    height: 41,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 5,
+    backgroundColor: '#F6F1E7',
+    borderWidth: 1.5,
+    borderColor: '#13293D',
+  },
+  actionIconSecondaryText: {
+    color: '#E05A47',
+    fontSize: 26,
+    lineHeight: 32,
+  },
+  secondaryActionTitle: {
+    color: '#13293D',
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  secondaryActionSubtitle: {
+    color: '#667278',
+    fontSize: 10,
+    marginTop: 3,
+  },
+  secondaryActionArrow: {
+    color: '#1B6CA8',
+    fontSize: 22,
+    fontWeight: '700',
+  },
+  disabled: {
+    opacity: 0.6,
+  },
+  photoCard: {
     overflow: 'hidden',
     position: 'relative',
-    marginTop: 16,
-    borderRadius: 18,
-    backgroundColor: '#141418',
+    marginTop: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#13293D',
+    backgroundColor: '#FFFDF9',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 3,
   },
   previewImage: {
     width: '100%',
-    height: 230,
+    height: 225,
     resizeMode: 'cover',
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(10, 10, 12, 0.76)',
-    gap: 12,
+    backgroundColor: 'rgba(19, 41, 61, 0.46)',
+  },
+  loadingPaper: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+    borderRadius: 5,
+    backgroundColor: '#FFFDF9',
+    borderWidth: 2,
+    borderColor: '#13293D',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 3,
   },
   loadingText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    color: '#13293D',
+    fontFamily: 'Georgia',
+    fontSize: 16,
     fontWeight: '700',
+    marginTop: 11,
   },
-  resultCard: {
-    marginTop: 16,
+  loadingSubtext: {
+    color: '#657278',
+    fontSize: 11,
+    marginTop: 4,
+  },
+  verdictCard: {
+    marginTop: 22,
     padding: 18,
-    borderRadius: 18,
-    backgroundColor: '#141418',
-    borderWidth: 1,
-    borderColor: '#303038',
+    borderRadius: 6,
+    backgroundColor: '#FFFDF9',
+    borderWidth: 2,
+    borderColor: '#13293D',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 3,
   },
-  resultTop: {
+  verdictTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  cardEyebrow: {
+    color: '#1B6CA8',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1.15,
+  },
+  verdictHeadline: {
+    maxWidth: 200,
+    color: '#13293D',
+    fontFamily: 'Georgia',
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '700',
+    marginTop: 7,
+  },
+  scoreSeal: {
+    width: 70,
+    height: 70,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 35,
+    backgroundColor: '#F2D78C',
+    borderWidth: 2,
+    borderColor: '#13293D',
+    transform: [{ rotate: '5deg' }],
   },
   score: {
-    color: '#FF5E3A',
-    fontSize: 23,
-    fontWeight: '900',
-  },
-  scoreSuffix: {
-    color: '#858590',
-    fontSize: 12,
+    color: '#E05A47',
+    fontFamily: 'Georgia',
+    fontSize: 28,
+    lineHeight: 31,
     fontWeight: '700',
   },
-  resultHeadline: {
-    color: '#FFFFFF',
-    fontSize: 20,
+  scoreSuffix: {
+    color: '#13293D',
+    fontSize: 7,
     fontWeight: '900',
-    marginTop: 12,
-    marginBottom: 12,
+    letterSpacing: 0.7,
+  },
+  verdictRule: {
+    height: 1.5,
+    backgroundColor: '#D5D2C9',
+    marginTop: 16,
+    marginBottom: 11,
   },
   roastLine: {
     flexDirection: 'row',
@@ -605,98 +762,143 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   bullet: {
-    color: '#FF5E3A',
-    fontSize: 16,
-    lineHeight: 21,
+    color: '#E05A47',
+    fontSize: 15,
+    lineHeight: 20,
   },
   roastText: {
     flex: 1,
-    color: '#C4C4CC',
+    color: '#344956',
     fontSize: 13,
     lineHeight: 20,
+  },
+  cardFootnote: {
+    color: '#8B9696',
+    fontSize: 8,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    marginTop: 16,
   },
   feedHeader: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginTop: 28,
-    marginBottom: 12,
+    marginTop: 32,
+    marginBottom: 13,
   },
   feedTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '900',
+    color: '#13293D',
+    fontFamily: 'Georgia',
+    fontSize: 23,
+    fontWeight: '700',
     marginTop: 4,
   },
   liveBadge: {
-    overflow: 'hidden',
-    color: '#FF8064',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: '#321E1A',
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: '#13293D',
+    backgroundColor: '#FFFDF9',
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#E05A47',
+  },
+  liveText: {
+    color: '#13293D',
+    fontSize: 8,
+    fontWeight: '900',
+    letterSpacing: 1,
   },
   emptyCard: {
-    padding: 18,
-    borderRadius: 16,
-    backgroundColor: '#141418',
-    borderWidth: 1,
-    borderColor: '#26262E',
+    alignItems: 'center',
+    padding: 19,
+    borderRadius: 5,
+    backgroundColor: '#FFFDF9',
+    borderWidth: 2,
+    borderColor: '#13293D',
+    borderStyle: 'dashed',
+  },
+  emptyIcon: {
+    color: '#1B6CA8',
+    fontSize: 25,
+    marginBottom: 5,
   },
   emptyText: {
-    color: '#898994',
+    color: '#647278',
+    fontFamily: 'Georgia',
     fontSize: 13,
+    fontStyle: 'italic',
     textAlign: 'center',
   },
   feedCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 13,
-    marginBottom: 9,
-    borderRadius: 15,
-    backgroundColor: '#141418',
-    borderWidth: 1,
-    borderColor: '#24242B',
+    gap: 10,
+    padding: 11,
+    marginBottom: 10,
+    borderRadius: 5,
+    backgroundColor: '#FFFDF9',
+    borderWidth: 1.5,
+    borderColor: '#13293D',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 2, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 2,
   },
   feedScore: {
-    width: 43,
-    height: 43,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: '#321E1A',
+    borderRadius: 4,
+    backgroundColor: '#F2D78C',
+    borderWidth: 1,
+    borderColor: '#13293D',
   },
   feedScoreNumber: {
-    color: '#FF8064',
-    fontSize: 15,
-    fontWeight: '900',
+    color: '#13293D',
+    fontFamily: 'Georgia',
+    fontSize: 18,
+    fontWeight: '700',
   },
   feedScoreLabel: {
-    color: '#D09080',
+    color: '#53636A',
     fontSize: 7,
     fontWeight: '800',
-    letterSpacing: 0.6,
   },
   feedDetails: {
     flex: 1,
     minWidth: 0,
   },
   feedHeadline: {
-    color: '#EDEDF1',
+    color: '#13293D',
+    fontFamily: 'Georgia',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   feedMeta: {
-    color: '#858590',
-    fontSize: 10,
+    color: '#718087',
+    fontSize: 9,
     marginTop: 4,
   },
   feedDate: {
-    color: '#777782',
-    fontSize: 9,
+    color: '#718087',
+    fontSize: 8,
+  },
+  pageFootnote: {
+    color: '#87918D',
+    fontSize: 8,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+    textAlign: 'center',
+    marginTop: 23,
   },
 });

@@ -1,19 +1,21 @@
 import * as Haptics from 'expo-haptics';
 import {
-    createUserWithEmailAndPassword,
-    signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { useState } from 'react';
 import {
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { auth } from '../../firebaseConfig';
 
 export default function LoginScreen() {
@@ -46,129 +48,236 @@ export default function LoginScreen() {
     }
   };
 
+  const toggleAuthMode = () => {
+    void Haptics.selectionAsync();
+    setIsSignUp((current) => !current);
+  };
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
-      <View style={styles.card}>
-        <Text style={styles.badge}>AI CAMERA CRITIC</Text>
-        <Text style={styles.title}>SnapRoast</Text>
-        <Text style={styles.subtitle}>
-          {isSignUp
-            ? 'Create an account to get your setup roasted.'
-            : 'Sign in to check your roast history & rank.'}
-        </Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Email address"
-          placeholderTextColor="#666"
-          autoCapitalize="none"
-          keyboardType="email-address"
-          value={email}
-          onChangeText={setEmail}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Password (6+ chars)"
-          placeholderTextColor="#666"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-        />
-
-        <TouchableOpacity
-          style={[styles.button, loading && styles.buttonDisabled]}
-          onPress={handleAuth}
-          disabled={loading}
+    <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboard}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.buttonText}>
-            {loading ? 'Loading...' : isSignUp ? 'Create Account' : 'Sign In'}
-          </Text>
-        </TouchableOpacity>
+          <View style={styles.topNote}>
+            <Text style={styles.topNoteText}>FIELD NOTES · NO. 01</Text>
+            <View style={styles.sunStamp}>
+              <Text style={styles.sunStampText}>☼</Text>
+            </View>
+          </View>
 
-        <TouchableOpacity
-          style={styles.switchBtn}
-          onPress={() => setIsSignUp(!isSignUp)}
-        >
-          <Text style={styles.switchText}>
-            {isSignUp
-              ? 'Already have an account? Sign In'
-              : "Don't have an account? Sign Up"}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
+          <View style={styles.card}>
+            <View style={styles.cardRule} />
+            <Text style={styles.badge}>A LITTLE HONESTY, PLEASE</Text>
+            <Text style={styles.title}>Snap<Text style={styles.titleAccent}>Roast</Text></Text>
+            <Text style={styles.subtitle}>
+              {isSignUp
+                ? 'Start your field notes. Your photos are about to get a friendly reality check.'
+                : 'A tiny bit of sunshine, a candid opinion, and your roast history—all in one place.'}
+            </Text>
+
+            <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="you@example.com"
+              placeholderTextColor="#8A8D8D"
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              value={email}
+              onChangeText={setEmail}
+            />
+
+            <Text style={styles.fieldLabel}>PASSWORD</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="At least 6 characters"
+              placeholderTextColor="#8A8D8D"
+              secureTextEntry
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              textContentType={isSignUp ? 'newPassword' : 'password'}
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <TouchableOpacity
+              activeOpacity={0.78}
+              style={[styles.button, loading && styles.buttonDisabled]}
+              onPress={handleAuth}
+              disabled={loading}
+            >
+              <Text style={styles.buttonText}>
+                {loading ? 'One moment…' : isSignUp ? 'Make my account  →' : 'Come on in  →'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.65}
+              style={styles.switchBtn}
+              onPress={toggleAuthMode}
+            >
+              <Text style={styles.switchText}>
+                {isSignUp
+                  ? 'Already have a note? Sign in'
+                  : 'New around here? Create an account'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.footer}>MADE FOR THE LOVE OF A GOOD LAUGH</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    backgroundColor: '#0A0A0C',
+    backgroundColor: '#F6F1E7',
+  },
+  keyboard: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 24,
+  },
+  topNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    paddingHorizontal: 4,
+  },
+  topNoteText: {
+    color: '#1B6CA8',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.8,
+  },
+  sunStamp: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 21,
+    backgroundColor: '#F2D78C',
+    borderWidth: 2,
+    borderColor: '#13293D',
+  },
+  sunStampText: {
+    color: '#E05A47',
+    fontSize: 27,
+    lineHeight: 32,
   },
   card: {
-    backgroundColor: '#141418',
-    borderRadius: 24,
-    padding: 28,
-    borderWidth: 1,
-    borderColor: '#26262E',
+    backgroundColor: '#FFFDF9',
+    borderRadius: 8,
+    padding: 26,
+    borderWidth: 2,
+    borderColor: '#13293D',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 3,
+  },
+  cardRule: {
+    height: 5,
+    width: 48,
+    backgroundColor: '#E05A47',
+    marginBottom: 22,
   },
   badge: {
-    color: '#FF5E3A',
-    fontSize: 12,
+    color: '#1B6CA8',
+    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.5,
     marginBottom: 8,
   },
   title: {
-    color: '#FFFFFF',
-    fontSize: 34,
-    fontWeight: '900',
-    marginBottom: 8,
+    color: '#13293D',
+    fontFamily: 'Georgia',
+    fontSize: 39,
+    fontWeight: '700',
+    letterSpacing: -1.5,
+    marginBottom: 10,
+  },
+  titleAccent: {
+    color: '#E05A47',
   },
   subtitle: {
-    color: '#9A9AA6',
-    fontSize: 15,
+    color: '#56636A',
+    fontSize: 14,
     lineHeight: 21,
-    marginBottom: 24,
+    marginBottom: 22,
+  },
+  fieldLabel: {
+    color: '#13293D',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    marginBottom: 7,
   },
   input: {
-    backgroundColor: '#1D1D24',
-    color: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    fontSize: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#2D2D38',
+    backgroundColor: '#F6F1E7',
+    color: '#13293D',
+    borderRadius: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    fontSize: 15,
+    marginBottom: 16,
+    borderWidth: 1.5,
+    borderColor: '#B9C1BF',
   },
   button: {
-    backgroundColor: '#FF5E3A',
-    borderRadius: 14,
-    padding: 16,
+    backgroundColor: '#1B6CA8',
+    borderRadius: 5,
+    padding: 15,
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 4,
+    borderWidth: 2,
+    borderColor: '#13293D',
+    shadowColor: '#13293D',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 3,
   },
   buttonDisabled: {
     opacity: 0.6,
   },
   buttonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
+    color: '#FFFDF9',
+    fontSize: 15,
     fontWeight: '800',
+    letterSpacing: 0.2,
   },
   switchBtn: {
-    marginTop: 20,
+    marginTop: 22,
     alignItems: 'center',
+    paddingVertical: 4,
   },
   switchText: {
-    color: '#9A9AA6',
-    fontSize: 14,
-    fontWeight: '600',
+    color: '#1B6CA8',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  footer: {
+    color: '#7C8582',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+    textAlign: 'center',
+    marginTop: 27,
   },
 });

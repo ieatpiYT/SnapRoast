@@ -1,9 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import {
   createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  signOut,
   signInWithEmailAndPassword,
 } from 'firebase/auth';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -19,10 +23,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { auth } from '../../firebaseConfig';
 
 export default function LoginScreen() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [verificationLoading, setVerificationLoading] = useState(false);
+  const [currentUser, setCurrentUser] = useState(auth.currentUser);
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, setCurrentUser);
+  }, []);
 
   const handleAuth = async () => {
     if (!email.trim() || !password.trim()) {
@@ -35,7 +46,16 @@ export default function LoginScreen() {
 
     try {
       if (isSignUp) {
-        await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const userCredential = await createUserWithEmailAndPassword(
+          auth,
+          email.trim(),
+          password,
+        );
+        await sendEmailVerification(userCredential.user);
+        Alert.alert(
+          'Check your inbox',
+          'We sent you a verification link. Verify your email before continuing.',
+        );
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
@@ -45,6 +65,58 @@ export default function LoginScreen() {
       Alert.alert('Auth Failed', error.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerificationCheck = async () => {
+    setVerificationLoading(true);
+    try {
+      await auth.currentUser?.reload();
+      const refreshedUser = auth.currentUser;
+      if (refreshedUser?.emailVerified) {
+        setCurrentUser(refreshedUser);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        router.replace('/');
+      } else {
+        Alert.alert(
+          'Still waiting',
+          'We haven’t seen the verification yet. Open the link in your inbox, then try again.',
+        );
+      }
+    } catch (error: any) {
+      Alert.alert('Could not check verification', error.message);
+    } finally {
+      setVerificationLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      Alert.alert('No account signed in', 'Sign in again to request a new link.');
+      return;
+    }
+
+    setVerificationLoading(true);
+    try {
+      await sendEmailVerification(user);
+      Alert.alert('Link sent', 'Check your inbox for a new verification link.');
+    } catch (error: any) {
+      Alert.alert('Could not resend link', error.message);
+    } finally {
+      setVerificationLoading(false);
+    }
+  };
+
+  const handleVerificationSignOut = async () => {
+    setVerificationLoading(true);
+    try {
+      await signOut(auth);
+      setCurrentUser(null);
+    } catch (error: any) {
+      Alert.alert('Sign out failed', error.message);
+    } finally {
+      setVerificationLoading(false);
     }
   };
 
@@ -72,61 +144,104 @@ export default function LoginScreen() {
 
           <View style={styles.card}>
             <View style={styles.cardRule} />
-            <Text style={styles.badge}>A LITTLE HONESTY, PLEASE</Text>
-            <Text style={styles.title}>Snap<Text style={styles.titleAccent}>Roast</Text></Text>
-            <Text style={styles.subtitle}>
-              {isSignUp
-                ? 'Start your field notes. Your photos are about to get a friendly reality check.'
-                : 'A tiny bit of sunshine, a candid opinion, and your roast history—all in one place.'}
-            </Text>
+            {currentUser && !currentUser.emailVerified ? (
+              <>
+                <Text style={styles.badge}>ONE LAST LITTLE STEP</Text>
+                <Text style={styles.title}>Verify your email</Text>
+                <Text style={styles.subtitle}>
+                  We sent a note to{' '}
+                  <Text style={styles.emailAddress}>{currentUser.email}</Text>.
+                  Tap the link in that email, then come back here.
+                </Text>
 
-            <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="you@example.com"
-              placeholderTextColor="#8A8D8D"
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              value={email}
-              onChangeText={setEmail}
-            />
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  style={[styles.button, verificationLoading && styles.buttonDisabled]}
+                  onPress={handleVerificationCheck}
+                  disabled={verificationLoading}
+                >
+                  <Text style={styles.buttonText}>
+                    {verificationLoading ? 'Checking…' : 'I’ve Verified — Continue  →'}
+                  </Text>
+                </TouchableOpacity>
 
-            <Text style={styles.fieldLabel}>PASSWORD</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="At least 6 characters"
-              placeholderTextColor="#8A8D8D"
-              secureTextEntry
-              autoComplete={isSignUp ? 'new-password' : 'current-password'}
-              textContentType={isSignUp ? 'newPassword' : 'password'}
-              value={password}
-              onChangeText={setPassword}
-            />
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  style={[styles.secondaryButton, verificationLoading && styles.buttonDisabled]}
+                  onPress={handleResendVerification}
+                  disabled={verificationLoading}
+                >
+                  <Text style={styles.secondaryButtonText}>Resend Link</Text>
+                </TouchableOpacity>
 
-            <TouchableOpacity
-              activeOpacity={0.78}
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={handleAuth}
-              disabled={loading}
-            >
-              <Text style={styles.buttonText}>
-                {loading ? 'One moment…' : isSignUp ? 'Make my account  →' : 'Come on in  →'}
-              </Text>
-            </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.65}
+                  style={styles.switchBtn}
+                  onPress={handleVerificationSignOut}
+                  disabled={verificationLoading}
+                >
+                  <Text style={styles.switchText}>Sign Out</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <Text style={styles.badge}>A LITTLE HONESTY, PLEASE</Text>
+                <Text style={styles.title}>Snap<Text style={styles.titleAccent}>Roast</Text></Text>
+                <Text style={styles.subtitle}>
+                  {isSignUp
+                    ? 'Start your field notes. Your photos are about to get a friendly reality check.'
+                    : 'A tiny bit of sunshine, a candid opinion, and your roast history—all in one place.'}
+                </Text>
 
-            <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.switchBtn}
-              onPress={toggleAuthMode}
-            >
-              <Text style={styles.switchText}>
-                {isSignUp
-                  ? 'Already have a note? Sign in'
-                  : 'New around here? Create an account'}
-              </Text>
-            </TouchableOpacity>
+                <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="you@example.com"
+                  placeholderTextColor="#8A8D8D"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+
+                <Text style={styles.fieldLabel}>PASSWORD</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="At least 6 characters"
+                  placeholderTextColor="#8A8D8D"
+                  secureTextEntry
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                  textContentType={isSignUp ? 'newPassword' : 'password'}
+                  value={password}
+                  onChangeText={setPassword}
+                />
+
+                <TouchableOpacity
+                  activeOpacity={0.78}
+                  style={[styles.button, loading && styles.buttonDisabled]}
+                  onPress={handleAuth}
+                  disabled={loading}
+                >
+                  <Text style={styles.buttonText}>
+                    {loading ? 'One moment…' : isSignUp ? 'Make my account  →' : 'Come on in  →'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.65}
+                  style={styles.switchBtn}
+                  onPress={toggleAuthMode}
+                >
+                  <Text style={styles.switchText}>
+                    {isSignUp
+                      ? 'Already have a note? Sign in'
+                      : 'New around here? Create an account'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
 
           <Text style={styles.footer}>MADE FOR THE LOVE OF A GOOD LAUGH</Text>
@@ -220,6 +335,10 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     marginBottom: 22,
   },
+  emailAddress: {
+    color: '#13293D',
+    fontWeight: '800',
+  },
   fieldLabel: {
     color: '#13293D',
     fontSize: 10,
@@ -260,6 +379,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.2,
+  },
+  secondaryButton: {
+    alignItems: 'center',
+    padding: 13,
+    marginTop: 13,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#1B6CA8',
+    backgroundColor: '#FFFDF9',
+  },
+  secondaryButtonText: {
+    color: '#1B6CA8',
+    fontSize: 14,
+    fontWeight: '800',
   },
   switchBtn: {
     marginTop: 22,

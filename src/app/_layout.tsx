@@ -21,18 +21,19 @@ export default function RootLayout() {
   useEffect(() => {
     if (initializing) return;
     const inLoginScreen = segments[0] === 'login';
+    const isVerified = Boolean(user?.emailVerified);
 
-    if (!user && !inLoginScreen) {
+    if (!isVerified && !inLoginScreen) {
       router.replace('/login');
-    } else if (user && inLoginScreen) {
+    } else if (isVerified && inLoginScreen) {
       router.replace('/');
     }
-  }, [user, initializing, segments]);
+  }, [user, initializing, segments, router]);
 
   if (initializing) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#0A0A0C', justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#FF5E3A" />
+      <View style={{ flex: 1, backgroundColor: '#F6F1E7', justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#1B6CA8" />
       </View>
     );
   }
